@@ -5,3 +5,4 @@ data/chunks/
 .venv/
 __pycache__/
 *.pyc
+index/local/

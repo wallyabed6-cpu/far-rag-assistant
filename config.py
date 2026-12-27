@@ -1,3 +1,8 @@
 # count whitespace-separated words within each section
 CHUNK_SIZE = 400
 CHUNK_OVERLAP = 50
+
+# local embedding settings
+OLLAMA_URL = "http://127.0.0.1:11434"
+EMBED_MODEL = "nomic-embed-text:v1.5"
+BATCH_SIZE = 16
