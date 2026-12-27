@@ -11,3 +11,9 @@ BATCH_SIZE = 16
 TOP_K = 5
 HYBRID_DEPTH = 50
 RRF_K = 60
+
+# answer generation
+MODE = "local"
+LLM_MODEL = "qwen3:4b-instruct"
+CONTEXT_SIZE = 8192
+ABSTAIN = "I can't find this in the FAR/DFARS"
