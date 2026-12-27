@@ -128,7 +128,7 @@ python tests/check_answer.py
 
 The CLI still returns raw retrieval results when you omit `--answer`. Choose `--mode bm25`, `--mode vector` or `--mode hybrid` to change retrieval. Even BM25 needs Ollama to generate an answer. The generation setting `MODE` in `config.py` defaults to `local`. No hosted service is configured.
 
-In Python, `answer(question, mode="hybrid", k=5)` returns four fields.
+In Python, `answer(question, mode="hybrid", k=5, use_abstain_rule=True)` returns these fields.
 
 | Field | Contents |
 | --- | --- |
@@ -136,9 +136,42 @@ In Python, `answer(question, mode="hybrid", k=5)` returns four fields.
 | `citations` | Unique cited sections in order of first use |
 | `evidence` | Each claim with its supporting quote, citation, chunk ID and dated source URL |
 | `chunks` | All retrieved passages, including those the model did not cite |
+| `abstained` | True when the assistant returns the fallback |
+| `needs_human_review` | True for every abstention, including when the optional check is off |
+| `abstain_reason` | One of the reasons below, or `None` for a cited answer |
 
 The prompt limits the model to the numbered passages. It requests up to three short claims through [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs). The app matches each supporting quote to the specified chunk, allowing differences in capitalization, whitespace and outer punctuation. It takes the quote and citation from the source. Empty retrievals, missing evidence, invalid passage numbers and malformed or cut-off claims produce the same response.
 
 > I can't find this in the FAR/DFARS
 
 A connection or model error is reported separately. The quote check verifies that the text appears in the cited passage. A real quote can still be misinterpreted, omit an exception or address a different question. Read the full linked section before relying on an answer. This is a study tool and does not provide legal advice.
+
+## Check retrieval strength before generation
+
+The optional check runs after retrieval. A weak match returns the exact fallback, keeps the retrieved chunks available for review and skips the answer model. Vector and hybrid retrieval still use the embedding model. A citation-only lookup that finds the requested section bypasses this score check because its results were already restricted to that section.
+
+| Mode | When the check allows generation |
+| --- | --- |
+| Vector | The top cosine similarity is at least `MIN_COSINE` (0.65). |
+| BM25 | At least one returned passage, including its heading, contains at least `MIN_TERM_COVERAGE` (60%) of distinct query terms after removing common words. |
+| Hybrid | A returned passage passes either test. The original cosine is retained when available. The fused rank score only orders the results. |
+
+These cutoffs are starting assumptions based on a few development queries. They are not calibrated probabilities. A keyword match can miss paraphrases, while a high cosine score can occur for a related but unanswerable question. Tune the cutoffs on separate development data before reporting final results.
+
+Set `USE_ABSTAIN_RULE` in `config.py` or override it for a single call with `use_abstain_rule=False`. The switch controls only this retrieval check. Both settings keep the same prompt, required evidence and citation checks. The CLI prints review notices separately on standard error.
+
+```sh
+python rag.py "What is the capital of France?" --answer --abstain-rule
+python rag.py "What is the capital of France?" --answer --no-abstain-rule
+python tests/check_abstain.py
+```
+
+| Reason | What happened |
+| --- | --- |
+| `no_results` | Retrieval returned no passages. |
+| `low_confidence` | No returned passage passed the enabled retrieval check. |
+| `model_abstained` | The model returned an empty claims list. |
+| `invalid_output` | The generated response was cut off, unreadable or missing its claims field. |
+| `invalid_evidence` | A claim, passage reference or supporting quote failed validation. |
+
+An Ollama connection failure or missing index still raises an error. It should not be counted as an abstention. A false review flag only means the answer passed the checks. It does not certify correctness.
