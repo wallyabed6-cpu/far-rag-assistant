@@ -50,3 +50,40 @@ The generated `data/chunks/chunks.jsonl` stays local. Each line contains one chu
 | Total | 4,793 | 6,758 |
 
 Of the 4,793 sections, 3,931 fit in a single chunk and 862 required multiple chunks. The check verifies unique IDs, metadata, word windows and character offsets, then reconstructs each section exactly, including whitespace in empty table cells.
+
+## Build the local indexes
+
+Use Python 3.12 and a running [Ollama](https://ollama.com/download) instance. Start the desktop app or run `ollama serve` in a separate terminal. Install the packages and download the model once. The build can then run offline from the two clean JSON files.
+
+```sh
+python -m pip install -r requirements.txt
+ollama pull nomic-embed-text:v1.5
+python scripts/02_chunk.py
+python tests/check_chunks.py
+python scripts/03_index.py
+python tests/check_index.py
+```
+
+The builder uses the regulation name, section number, title and passage text for both indexes.
+
+- BM25Okapi lowercases terms and preserves identifiers such as `252.204-7012`. The local pickle stores the ordered chunk IDs alongside the index. Only load a pickle you built or trust.
+- Chroma stores the original passage, citation metadata and an Ollama vector for each chunk ID. A missing subpart is omitted in Chroma. The collection uses cosine distance. [Nomic's model card](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) specifies `search_document: ` for passages and `search_query: ` for later queries.
+- The script sends 16 passages per [local embedding request](https://docs.ollama.com/api/embed) by default. It disables truncation. If a passage exceeds the model context, lower the word limit in `config.py` and rebuild the chunks before retrying.
+
+The model tag and chunk file determine the subfolder under `index/local/`. Changing either creates a separate build. The folder contains `bm25.pkl` and `chroma/` and stays out of Git. If a build stops, rerun `python scripts/03_index.py`. It rebuilds BM25, skips saved vectors and checks that both indexes cover the same IDs. Run one build at a time. If you replace model weights under the same tag or change the document format, move the old folder aside before rebuilding.
+
+The verification script reopens the saved files without Ollama. It checks every BM25 term frequency, the IDs in both indexes, the original text and metadata, and the dimensions and length of each vector. Retrieval quality will be evaluated separately.
+
+### Local build check
+
+The December 26, 2026 CPU run used Python 3.12, Ollama 0.40.26, `nomic-embed-text:v1.5`, ChromaDB 1.5.9 and rank_bm25 0.2.2. Building both indexes took 33 minutes 32 seconds on this machine, excluding installation and model downloads.
+
+| Regulation | Chunks | BM25 entries | Chroma vectors |
+| --- | ---: | ---: | ---: |
+| FAR | 4,434 | 4,434 | 4,434 |
+| DFARS | 2,324 | 2,324 | 2,324 |
+| Total | 6,758 | 6,758 | 6,758 |
+
+The vectors have 768 dimensions. Ollama reported zero truncated inputs. The longest passage with its heading and prefix used 1,671 tokens. The local files totaled about 105.3 MiB. The largest individual file was 78.5 MiB. These sizes describe this local build only.
+
+The checks passed in a new process. A repeat run with Ollama stopped found 6,758 stored IDs and needed zero new embeddings. In a separate five-chunk test, deleting one vector and rerunning the builder restored only that missing vector.
