@@ -1,4 +1,5 @@
 data/raw/
+data/chunks/
 .streamlit/secrets.toml
 .env
 .venv/

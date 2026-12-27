@@ -29,3 +29,24 @@ The script writes UTF-8 arrays in `data/clean/far.json` and `data/clean/dfars.js
 - Normalize whitespace and separate blocks with newlines. The 140 tables use one line per row and pipes between cells. Spanning cells and visual layout can be ambiguous.
 - Eleven graphics across nine sections are linked in the text. Their contents, including some formulas, require a visual check at the source. No OCR was performed.
 - The initial review checked all 4,793 bodies against the corresponding XML text, ignoring whitespace, table separators and added graphic links. No mismatches or duplicate section IDs were found. This checks transcription only. The two JSON files also matched byte for byte after an offline rerun.
+
+## Build and verify chunks
+
+Run these commands from the project root. Both run offline with standard Python.
+
+```sh
+python scripts/02_chunk.py
+python tests/check_chunks.py
+```
+
+The defaults in `config.py` are 400 words per chunk and 50 words of overlap. Change `CHUNK_SIZE` and `CHUNK_OVERLAP` to try another setting, then rerun both commands. The overlap must be between zero and one less than the chunk size. The script counts whitespace-separated words. Model token counts can differ, and a window can cut through a sentence or table.
+
+The generated `data/chunks/chunks.jsonl` stays local. Each line contains one chunk with the original section metadata, a word count and a chunk ID such as `FAR:15.304:2`. Numbering starts at 1 for each section. IDs refer to a specific build, so rebuild downstream indexes after changing the settings. The text is an exact slice of the section from `start_char` (inclusive) to `end_char` (exclusive).
+
+| Regulation | Sections | Chunks at 400 words with 50 overlapping |
+| --- | ---: | ---: |
+| FAR | 3,113 | 4,434 |
+| DFARS | 1,680 | 2,324 |
+| Total | 4,793 | 6,758 |
+
+Of the 4,793 sections, 3,931 fit in a single chunk and 862 required multiple chunks. The check verifies unique IDs, metadata, word windows and character offsets, then reconstructs each section exactly, including whitespace in empty table cells.
