@@ -6,3 +6,8 @@ CHUNK_OVERLAP = 50
 OLLAMA_URL = "http://127.0.0.1:11434"
 EMBED_MODEL = "nomic-embed-text:v1.5"
 BATCH_SIZE = 16
+
+# retrieval defaults
+TOP_K = 5
+HYBRID_DEPTH = 50
+RRF_K = 60

@@ -87,3 +87,30 @@ The December 26, 2026 CPU run used Python 3.12, Ollama 0.40.26, `nomic-embed-tex
 The vectors have 768 dimensions. Ollama reported zero truncated inputs. The longest passage with its heading and prefix used 1,671 tokens. The local files totaled about 105.3 MiB. The largest individual file was 78.5 MiB. These sizes describe this local build only.
 
 The checks passed in a new process. A repeat run with Ollama stopped found 6,758 stored IDs and needed zero new embeddings. In a separate five-chunk test, deleting one vector and rerunning the builder restored only that missing vector.
+
+## Search the local indexes
+
+Run these commands from the repository root after building the indexes. BM25 works with Ollama stopped. Vector and hybrid search require the local embedding model.
+
+```sh
+python rag.py "FAR 15.304" --mode bm25 -k 2
+python rag.py "What are the duties of a contracting officer?" --mode vector -k 5
+python rag.py "What is the deadline to report a cyber incident to DoD?" --mode hybrid -k 5
+python tests/check_retrieval.py
+```
+
+In Python, call `retrieve(question, mode="hybrid", k=5)` from `rag.py`. The default count comes from `TOP_K`. Each result contains the chunk text, ID, section title, citation, dated source URL, original metadata and score. Several passages can share one section. The CLI prints the same data as JSON.
+
+| Mode | How results are ranked |
+| --- | --- |
+| `bm25` | Score the query terms against the saved BM25 index. Omit chunks with zero matches. |
+| `vector` | Embed the question with the Nomic query prefix and rank by cosine similarity in Chroma. |
+| `hybrid` | Rank up to 50 candidates from each mode, or more if k is larger. For each chunk, sum 1 / (60 + rank) across the lists where it appears. Ranks start at 1. |
+
+The hybrid settings are `HYBRID_DEPTH` and `RRF_K`. A chunk that appears in both lists gets two contributions and one result. Equal fusion scores keep the order in which chunks were first seen, starting with the vector list. The score scales differ by mode. A score alone does not establish that a passage answers a question.
+
+All modes limit a citation-only lookup such as `DFARS 252.204-7012` to that section. A missing section returns an empty list. Full questions, including ones that mention a citation, search the entire corpus. The citation filter is shared across modes and should be accounted for when interpreting evaluation results.
+
+### Example from the retrieval check
+
+For “What are the duties of a contracting officer?” the first vector result was FAR 1.602-2 (Responsibilities). Hybrid placed it second behind FAR 1.604 (Contracting Officer’s Representative). BM25 returned DFARS 252.229-7001 (Tax Relief) first. This example illustrates a ranking error. The checks verify passage identity, ordering, citations and fusion mechanics. They do not grade answer quality.
