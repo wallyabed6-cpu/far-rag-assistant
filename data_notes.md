@@ -114,3 +114,31 @@ All modes limit a citation-only lookup such as `DFARS 252.204-7012` to that sect
 ### Example from the retrieval check
 
 For “What are the duties of a contracting officer?” the first vector result was FAR 1.602-2 (Responsibilities). Hybrid placed it second behind FAR 1.604 (Contracting Officer’s Representative). BM25 returned DFARS 252.229-7001 (Tax Relief) first. This example illustrates a ranking error. The checks verify passage identity, ordering, citations and fusion mechanics. They do not grade answer quality.
+
+## Generate a cited answer locally
+
+With the existing indexes and Ollama running, download the [Qwen3 4B instruction model](https://ollama.com/library/qwen3:4b-instruct) once. It is separate from the embedding model. Changing the answer model leaves both indexes intact.
+
+```sh
+ollama pull qwen3:4b-instruct
+python rag.py "How must contracting officers treat contractors?" --answer
+python rag.py "What is the capital of France?" --answer
+python tests/check_answer.py
+```
+
+The CLI still returns raw retrieval results when you omit `--answer`. Choose `--mode bm25`, `--mode vector` or `--mode hybrid` to change retrieval. Even BM25 needs Ollama to generate an answer. The generation setting `MODE` in `config.py` defaults to `local`. No hosted service is configured.
+
+In Python, `answer(question, mode="hybrid", k=5)` returns four fields.
+
+| Field | Contents |
+| --- | --- |
+| `answer` | Text with a bracketed section citation after each claim, or the fallback message |
+| `citations` | Unique cited sections in order of first use |
+| `evidence` | Each claim with its supporting quote, citation, chunk ID and dated source URL |
+| `chunks` | All retrieved passages, including those the model did not cite |
+
+The prompt limits the model to the numbered passages. It requests up to three short claims through [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs). The app matches each supporting quote to the specified chunk, allowing differences in capitalization, whitespace and outer punctuation. It takes the quote and citation from the source. Empty retrievals, missing evidence, invalid passage numbers and malformed or cut-off claims produce the same response.
+
+> I can't find this in the FAR/DFARS
+
+A connection or model error is reported separately. The quote check verifies that the text appears in the cited passage. A real quote can still be misinterpreted, omit an exception or address a different question. Read the full linked section before relying on an answer. This is a study tool and does not provide legal advice.
