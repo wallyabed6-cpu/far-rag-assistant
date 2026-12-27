@@ -11,7 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from config import ABSTAIN, CONTEXT_SIZE, EMBED_MODEL, HYBRID_DEPTH, LLM_MODEL
-from config import MODE, OLLAMA_URL, RRF_K, TOP_K
+from config import MIN_COSINE, MIN_TERM_COVERAGE, MODE, OLLAMA_URL, RRF_K, TOP_K
+from config import USE_ABSTAIN_RULE
 
 
 ROOT = Path(__file__).resolve().parent
@@ -88,10 +89,12 @@ def load_vectors(folder):
     return collection
 
 
+SECTION_REF = r"(?:(DFARS|FAR)\s+)?(?:§\s*)?(\d{1,3}\.\d{3,4}(?:-\d+)*)\.?"
+
+
 def citation_ids(question, rows):
     # only restrict the scope when the entire input is a section reference
-    pattern = r"(?:(DFARS|FAR)\s+)?(?:§\s*)?(\d{1,3}\.\d{3,4}(?:-\d+)*)\.?"
-    match = re.fullmatch(pattern, question.upper())
+    match = re.fullmatch(SECTION_REF, question.upper())
     if not match:
         return None
 
@@ -168,6 +171,7 @@ def retrieve(question, mode="hybrid", k=TOP_K):
         vectors = vector_search(folder, question, limit, allowed, len(rows))
         keywords = keyword_search(folder, question, limit, allowed)
         hits = fuse(vectors, keywords)
+        similarities = dict(vectors)
 
     # copy each row so a later query cannot change earlier results
     results = []
@@ -175,6 +179,8 @@ def retrieve(question, mode="hybrid", k=TOP_K):
         row = rows[key].copy()
         row["citation"] = f"{row['regulation']} {row['section']}"
         row["score"] = score
+        if mode == "hybrid":
+            row["cosine"] = similarities.get(key)
         results.append(row)
     return results
 
@@ -226,12 +232,12 @@ def generate_claims(question, chunks):
     }
     reply = ollama("chat", data)
     if reply.get("done_reason") == "length":
-        return []
+        return None
     try:
         parsed = json.loads(reply["message"]["content"])
     except json.JSONDecodeError:
-        return []
-    return parsed.get("claims", []) if isinstance(parsed, dict) else []
+        return None
+    return parsed.get("claims") if isinstance(parsed, dict) else None
 
 
 def find_quote(quote, text):
@@ -281,28 +287,84 @@ def format_answer(claims, chunks):
     return {"answer": "\n".join(lines), "citations": citations, "evidence": evidence}
 
 
-def answer(question, mode="hybrid", k=TOP_K):
-    """Return the cited answer, evidence and original retrieval results."""
+COMMON_WORDS = set("""
+a an the and or in of on for to by at as from with is are be was were it this that
+what when where why who which how do does did can could should would may must shall
+will i my we you
+""".split())
+
+
+def passes_retrieval_check(question, chunks, mode):
+    # exact lookups already restrict results to the requested section
+    if not chunks:
+        return False
+    if re.fullmatch(SECTION_REF, question.strip().upper()):
+        return True
+
+    # a fused rank is not a cosine similarity
+    if mode == "vector":
+        return chunks[0]["score"] >= MIN_COSINE
+    if mode == "hybrid":
+        for row in chunks:
+            if row["cosine"] is not None and row["cosine"] >= MIN_COSINE:
+                return True
+
+    # require enough distinct terms in a single passage or its heading
+    terms = set(tokenize(question)) - COMMON_WORDS
+    if not terms:
+        return False
+    for row in chunks:
+        matches = terms.intersection(tokenize(document(row)))
+        if len(matches) / len(terms) >= MIN_TERM_COVERAGE:
+            return True
+    return False
+
+
+def answer(question, mode="hybrid", k=TOP_K, use_abstain_rule=USE_ABSTAIN_RULE):
+    """Return a cited answer or flag the reason for human review."""
     if MODE != "local":
         raise ValueError("Only local generation is configured.")
     chunks = retrieve(question, mode, k)
-    claims = generate_claims(question, chunks) if chunks else []
+    reason = None
+    claims = []
+    if not chunks:
+        reason = "no_results"
+    elif use_abstain_rule and not passes_retrieval_check(question, chunks, mode):
+        reason = "low_confidence"
+    else:
+        claims = generate_claims(question, chunks)
+        if claims is None:
+            reason = "invalid_output"
+        elif claims == []:
+            reason = "model_abstained"
+
+    # keep the citation and evidence checks on in both experiment settings
     result = format_answer(claims, chunks)
+    if reason is None and result["answer"] == ABSTAIN:
+        reason = "invalid_evidence"
     result["chunks"] = chunks
+    result["abstained"] = reason is not None
+    result["needs_human_review"] = reason is not None
+    result["abstain_reason"] = reason
     return result
 
 
 if __name__ == "__main__":
     import argparse
+    import sys
 
     parser = argparse.ArgumentParser(description="Find cited FAR and DFARS passages.")
     parser.add_argument("question")
     parser.add_argument("--mode", choices=["vector", "bm25", "hybrid"], default="hybrid")
     parser.add_argument("-k", type=int, default=TOP_K)
     parser.add_argument("--answer", action="store_true", help="Generate a cited answer")
+    parser.add_argument("--abstain-rule", action=argparse.BooleanOptionalAction,
+                        default=USE_ABSTAIN_RULE, help="Check retrieval strength before generation")
     args = parser.parse_args()
     if args.answer:
-        result = answer(args.question, args.mode, args.k)
+        result = answer(args.question, args.mode, args.k, args.abstain_rule)
         print(result["answer"])
+        if result["needs_human_review"]:
+            print(f"Needs human review ({result['abstain_reason']})", file=sys.stderr)
     else:
         print(json.dumps(retrieve(args.question, args.mode, args.k), indent=2))

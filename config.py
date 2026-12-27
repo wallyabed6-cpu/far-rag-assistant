@@ -17,3 +17,8 @@ MODE = "local"
 LLM_MODEL = "qwen3:4b-instruct"
 CONTEXT_SIZE = 8192
 ABSTAIN = "I can't find this in the FAR/DFARS"
+
+# starting values for the optional retrieval check
+USE_ABSTAIN_RULE = True
+MIN_COSINE = 0.65
+MIN_TERM_COVERAGE = 0.60

@@ -57,6 +57,8 @@ def check_live():
     question = "How must contracting officers treat contractors?"
     result = answer(question)
     print(question, result["answer"], sep="\n", flush=True)
+    assert not result["abstained"] and not result["needs_human_review"]
+    assert result["abstain_reason"] is None
     assert "FAR 1.602-2" in result["citations"]
     assert "treatment" in result["answer"].lower() or "fair" in result["answer"].lower()
     assert result["evidence"]
@@ -71,9 +73,11 @@ def check_live():
         assert entry["source_url"] == source["source_url"]
 
     question = "What is the capital of France?"
-    result = answer(question)
+    result = answer(question, use_abstain_rule=False)
     print(question, result["answer"], sep="\n")
     assert result["chunks"]
+    assert result["abstained"] and result["needs_human_review"]
+    assert result["abstain_reason"] == "model_abstained"
     assert result["answer"] == "I can't find this in the FAR/DFARS"
     assert not result["citations"] and not result["evidence"]
 
