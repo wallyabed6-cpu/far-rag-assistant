@@ -1,0 +1,13 @@
+run,examples,mode,k,abstain_rule,chunk_size,overlap,answer_model,embed_model,judge_provider,judge_model,questions,answerable,unanswerable,retrieval_hit_at_k,citations,citation_accuracy,answer_correctness,abstentions,abstain_precision,abstain_recall,false_abstain_rate,unsupported_answer_rate,avg_latency_s,hand_graded,judge_pairs,agreements,judge_agreement
+pilot/200-vector-on,True,vector,5,True,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,3,0.666667,0.4,3,0.333333,1.0,0.5,0.5,23.5622,0,0,0,
+pilot/200-vector-off,True,vector,5,False,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,1,1.0,0.4,4,0.25,1.0,0.75,0.0,16.2829,0,0,0,
+pilot/200-bm25-on,True,bm25,5,True,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,0.75,3,0.666667,0.6,2,0.5,1.0,0.25,0.333333,20.4766,0,0,0,
+pilot/200-bm25-off,True,bm25,5,False,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,0.75,3,0.666667,0.6,2,0.5,1.0,0.25,0.333333,13.9551,0,0,0,
+pilot/200-hybrid-on,True,hybrid,5,True,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,19.6985,0,0,0,
+pilot/200-hybrid-off,True,hybrid,5,False,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,15.089,0,0,0,
+pilot/400-vector-on,True,vector,5,True,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,18.0439,0,0,0,
+pilot/400-vector-off,True,vector,5,False,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,13.3534,0,0,0,
+pilot/400-bm25-on,True,bm25,5,True,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,0.75,4,0.25,0.4,3,0.333333,1.0,0.5,0.5,31.9182,0,0,0,
+pilot/400-bm25-off,True,bm25,5,False,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,0.75,5,0.4,0.6,2,0.5,1.0,0.25,0.333333,26.5705,0,0,0,
+pilot/400-hybrid-on,True,hybrid,5,True,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,27.4552,0,0,0,
+pilot/400-hybrid-off,True,hybrid,5,False,400,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,2,1.0,0.6,3,0.333333,1.0,0.5,0.0,16.3232,0,0,0,

@@ -1,0 +1,2 @@
+run,examples,mode,k,abstain_rule,chunk_size,overlap,answer_model,embed_model,judge_provider,judge_model,questions,answerable,unanswerable,retrieval_hit_at_k,citations,citation_accuracy,answer_correctness,abstentions,abstain_precision,abstain_recall,false_abstain_rate,unsupported_answer_rate,avg_latency_s,hand_graded,judge_pairs,agreements,judge_agreement
+pilot/200-vector-on,True,vector,5,True,200,50,qwen3:4b-instruct,nomic-embed-text:v1.5,local,qwen3:4b-instruct,5,4,1,1.0,3,0.666667,0.4,3,0.333333,1.0,0.5,0.5,23.5622,0,0,0,
