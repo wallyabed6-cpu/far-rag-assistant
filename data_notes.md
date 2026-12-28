@@ -175,3 +175,24 @@ python tests/check_abstain.py
 | `invalid_evidence` | A claim, passage reference or supporting quote failed validation. |
 
 An Ollama connection failure or missing index still raises an error. It should not be counted as an abstention. A false review flag only means the answer passed the checks. It does not certify correctness.
+
+## Run the local chat
+
+From the repository root, activate your Python 3.12 environment and start Ollama. Install the requirements and pull the models once. For a fresh checkout, build the chunks and indexes from the included clean sections.
+
+```sh
+python -m pip install -r requirements.txt
+ollama pull nomic-embed-text:v1.5
+ollama pull qwen3:4b-instruct
+python scripts/02_chunk.py
+python scripts/03_index.py
+python -m streamlit run app.py
+```
+
+If you already have both models and matching indexes, update the requirements and run the last command. Open the local URL printed by Streamlit. Try “How must contracting officers treat contractors?” or enter a section such as `FAR 15.304`. Hybrid is the default. Switching modes affects the next question. Each question stands alone, and **New chat** clears the session history.
+
+Read each claim alongside its quote. Select a citation to open the dated eCFR section in a browser, or expand **Retrieved passages** to inspect the full local chunks in rank order. The cited chunks are marked. A review warning explains why the assistant declined to answer. Even then, any retrieved passages remain available. Opening external links requires internet access. Local search and generation can run offline after setup.
+
+This is a study tool, not legal advice. The linked edition may differ from the current rule. A matching quotation does not prove the model interpreted it correctly.
+
+Run `python tests/check_interface.py` for a quick interface check with fixed inputs. It runs without Ollama or the local indexes.
