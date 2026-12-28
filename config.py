@@ -22,3 +22,7 @@ ABSTAIN = "I can't find this in the FAR/DFARS"
 USE_ABSTAIN_RULE = True
 MIN_COSINE = 0.65
 MIN_TERM_COVERAGE = 0.60
+
+# evaluation only; hosted judging must be enabled explicitly
+JUDGE_PROVIDER = "local"
+JUDGE_MODEL = LLM_MODEL

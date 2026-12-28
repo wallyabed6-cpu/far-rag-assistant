@@ -1,0 +1,6 @@
+id,question,type,gold_sections,gold_answer,notes
+ex01,How must contracting officers treat contractors?,answerable,FAR 1.602-2,"Contractors must receive impartial, fair, and equitable treatment.",EXAMPLE ONLY - verify or replace
+ex02,What is the general scope of application of the FAR under FAR 1.104?,answerable,FAR 1.104,The FAR applies to all acquisitions as defined in part 2 unless expressly excluded.,EXAMPLE ONLY - verify or replace
+ex03,Does the funding source affect DFARS applicability to DoD purchases supporting foreign military sales?,answerable,DFARS 201.104,"Unless otherwise specified in the regulation, the FAR and DFARS apply regardless of the nature or source of the funds.",EXAMPLE ONLY - verify or replace
+ex04,"What limits a contracting officer's authority to bind the Government, and how must they treat contractors?",multi_section,FAR 1.602-1|FAR 1.602-2,"They may bind the Government only within their delegated authority and must ensure impartial, fair, and equitable treatment of contractors.",EXAMPLE ONLY - verify or replace
+ex05,What is the capital of France?,unanswerable,,,EXAMPLE ONLY - expected abstention
