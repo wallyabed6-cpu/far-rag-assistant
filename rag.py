@@ -10,13 +10,13 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from config import ABSTAIN, CONTEXT_SIZE, EMBED_MODEL, HYBRID_DEPTH, LLM_MODEL
+from config import ABSTAIN, CHUNK_NAME, CONTEXT_SIZE, EMBED_MODEL, HYBRID_DEPTH, LLM_MODEL
 from config import MIN_COSINE, MIN_TERM_COVERAGE, MODE, OLLAMA_URL, RRF_K, TOP_K
 from config import USE_ABSTAIN_RULE
 
 
 ROOT = Path(__file__).resolve().parent
-CHUNKS = ROOT / "data/chunks/chunks.jsonl"
+CHUNKS = ROOT / "data/chunks" / CHUNK_NAME
 
 
 def index_folder(raw):

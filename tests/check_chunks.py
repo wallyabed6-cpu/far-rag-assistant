@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from config import CHUNK_OVERLAP, CHUNK_SIZE
+from config import CHUNK_NAME, CHUNK_OVERLAP, CHUNK_SIZE
 
 
 def check_section(row, lines, seen):
@@ -48,7 +48,7 @@ def main():
     data = ROOT / "data"
     seen = set()
     count = 0
-    with (data / "chunks/chunks.jsonl").open(encoding="utf-8") as lines:
+    with (data / "chunks" / CHUNK_NAME).open(encoding="utf-8") as lines:
         for name in ["far", "dfars"]:
             path = data / "clean" / f"{name}.json"
             for row in json.loads(path.read_text(encoding="utf-8")):

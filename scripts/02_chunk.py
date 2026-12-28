@@ -8,7 +8,7 @@ from pathlib import Path
 # load settings from the project root when running this script directly
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from config import CHUNK_OVERLAP, CHUNK_SIZE
+from config import CHUNK_NAME, CHUNK_OVERLAP, CHUNK_SIZE
 
 
 def split_section(row, size, overlap):
@@ -55,8 +55,8 @@ def main():
     data = ROOT / "data"
     folder = data / "chunks"
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / "chunks.jsonl"
-    temp = folder / "chunks.tmp"
+    path = folder / CHUNK_NAME
+    temp = path.with_suffix(".tmp")
     total = 0
     print(f"Size: {CHUNK_SIZE} words, overlap: {CHUNK_OVERLAP} words")
 

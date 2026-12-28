@@ -1,5 +1,11 @@
+import os
+
 # count whitespace-separated words within each section
 CHUNK_SIZE = 400
+CHUNK_NAME = "chunks.jsonl"
+if "FAR_CHUNK_SIZE" in os.environ:
+    CHUNK_SIZE = int(os.environ["FAR_CHUNK_SIZE"])
+    CHUNK_NAME = f"chunks-{CHUNK_SIZE}.jsonl"
 CHUNK_OVERLAP = 50
 
 # local embedding settings

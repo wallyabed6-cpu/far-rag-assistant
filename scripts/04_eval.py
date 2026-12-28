@@ -118,7 +118,22 @@ def evaluate(row, mode, k, rule):
     return out
 
 
-def run(args, folder):
+def previous_rows(path, questions, settings):
+    # only resume an unchanged sequence of questions and settings
+    if not path.exists():
+        return []
+    rows = pd.read_csv(path, dtype=str, keep_default_na=False).to_dict("records")
+    if len(rows) > len(questions):
+        raise ValueError("The previous run has more questions")
+    for saved, question in zip(rows, questions):
+        expected = dict(question, **settings)
+        for name, value in expected.items():
+            if saved[name] != str(value):
+                raise ValueError(f"Cannot resume with a different {name}")
+    return rows
+
+
+def run(args, folder, resume=False):
     if args.k < 1:
         raise ValueError("k must be positive")
     if JUDGE_PROVIDER not in ("local", "openai") or not JUDGE_MODEL:
@@ -126,22 +141,29 @@ def run(args, folder):
     if JUDGE_PROVIDER == "openai" and not os.getenv("OPENAI_API_KEY"):
         raise ValueError("Hosted grading requires OPENAI_API_KEY")
     questions = read_questions(args.questions, args.examples)
-    if folder.exists():
+    if folder.exists() and not resume:
         raise ValueError("Run already exists. Pick another name or use --rescore.")
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=resume)
     settings = {"run": args.run, "examples": args.examples, "mode": args.mode,
                 "k": args.k, "abstain_rule": args.abstain_rule, "chunk_size": CHUNK_SIZE,
                 "overlap": CHUNK_OVERLAP, "answer_model": LLM_MODEL, "embed_model": EMBED_MODEL,
                 "judge_provider": JUDGE_PROVIDER, "judge_model": JUDGE_MODEL}
-    rows = []
-    for i, row in enumerate(questions, start=1):
-        print(f"{i}/{len(questions)} {row['id']} {row['question']}", flush=True)
+    path = folder / "responses.csv"
+    rows = previous_rows(path, questions, settings)
+    if (folder / "review.csv").exists():
+        if len(rows) != len(questions):
+            raise ValueError("A completed review already exists for a different set")
+        return
+
+    for i in range(len(rows), len(questions)):
+        row = questions[i]
+        print(f"{i + 1}/{len(questions)} {row['id']} {row['question']}", flush=True)
         out = evaluate(row, args.mode, args.k, args.abstain_rule)
         out.update(settings)
         rows.append(out)
         print(out["answer"], flush=True)
         # keep completed rows if a later model call fails
-        pd.DataFrame([out]).to_csv(folder / "responses.csv", mode="a", header=i == 1, index=False)
+        pd.DataFrame([out]).to_csv(path, mode="a", header=i == 0, index=False)
 
     # keep the model grades out of the hand review
     df = pd.DataFrame(rows)
@@ -158,14 +180,15 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=["hybrid", "vector", "bm25"], default="hybrid")
     parser.add_argument("-k", type=int, default=TOP_K)
     parser.add_argument("--abstain-rule", action=argparse.BooleanOptionalAction, default=USE_ABSTAIN_RULE)
+    parser.add_argument("--resume", action="store_true", help="Continue a matching partial run")
     parser.add_argument("--rescore", action="store_true", help="Read existing grades without model calls")
     args = parser.parse_args()
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.run):
-        parser.error("Use letters, numbers, underscores and hyphens in the run name")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?", args.run):
+        parser.error("Use a run name or group/name with letters, numbers, underscores or hyphens")
     folder = ROOT / "results" / args.run
     try:
         if not args.rescore:
-            run(args, folder)
+            run(args, folder, args.resume)
         summarize(folder)
     except (ValueError, FileNotFoundError) as error:
         parser.error(str(error))

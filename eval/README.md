@@ -70,3 +70,32 @@ All rates are fractions from 0 to 1. An undefined rate is blank in the CSV and a
 The fixed [rubric](judge.py) grades correctness and support separately. The default judge uses local Ollama and the same model as the assistant. It can repeat the assistant's mistakes. Inspect a hand-graded sample before relying on the results. A matching section number alone does not establish that a claim is supported.
 
 For an optional hosted judge, set `JUDGE_PROVIDER = "openai"` and set `JUDGE_MODEL` to a compatible [structured output model](https://platform.openai.com/docs/guides/structured-outputs) in config.py. Supply `OPENAI_API_KEY` through the environment. Never commit a key. This option sends the question, reference, answer and cited evidence to OpenAI for grading and may incur charges. Retrieval, embeddings and answer generation stay local. Keep the default for offline work.
+
+## Run the experiment grid
+
+The [five-example pilot](../results/pilot/summary.csv) exercises all 12 configurations. Each row in the summary describes one configuration on the same five questions. The 60 responses represent five distinct questions, so a single changed grade moves the correctness rate by 20 percentage points.
+
+After installing the requirements and both Ollama models, run from the repository root with Ollama running. Use a fresh group name.
+
+```sh
+python scripts/05_experiments.py --run my-pilot --examples
+```
+
+The runner compares 200 and 400 words per chunk, each with a 50-word overlap. It checks that the chunks reconstruct the clean sections, builds or reopens each pair of indexes and verifies their contents. The runner then evaluates vector, BM25 and hybrid retrieval with the retrieval threshold on and off. Each run requests five passages by default. Disabling the threshold keeps the model's abstention option and evidence validation active.
+
+The runner passes the chunk size to each subprocess through `FAR_CHUNK_SIZE`. Each size gets a separate chunk file. The index directory depends on the exact chunk contents and embedding model, so identical inputs can reuse the existing vectors. The chat keeps its normal chunk file.
+
+The runner retries a failed evaluation once, continuing from the first unsaved question. After an interruption, use the same group, dataset and flags with `--resume`. Completed reviews and hand grades stay in place. Start a new group after changing the source data, models, prompt, thresholds or question set.
+
+```sh
+python scripts/05_experiments.py --run my-pilot --examples --resume
+python scripts/05_experiments.py --run my-pilot --rescore
+```
+
+Each configuration has its own responses, blind review and summary in `results/<group>/<size>-<mode>-<on-or-off>/`. Rescoring updates the individual summaries and the group's combined `summary.csv` without calling models or rebuilding indexes. The first query may include model startup. Treat latency as a measurement on the machine used for the run.
+
+For the author-verified evaluation, supply a CSV with the same header and remove the template marking from the rows you have verified. Use a fresh name and omit `--examples`.
+
+```sh
+python scripts/05_experiments.py --run verified --questions eval/questions.csv
+```
