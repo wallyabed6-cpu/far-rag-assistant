@@ -32,3 +32,8 @@ MIN_TERM_COVERAGE = 0.60
 # evaluation only; hosted judging must be enabled explicitly
 JUDGE_PROVIDER = "local"
 JUDGE_MODEL = LLM_MODEL
+
+# Streamlit demo
+DEMO_MODEL = "gpt-6-luna"
+DAILY_LIMIT = 100
+USE_MINILM_LOCALLY = False

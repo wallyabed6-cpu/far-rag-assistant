@@ -2,3 +2,5 @@ chromadb==1.5.9
 rank_bm25==0.2.2
 streamlit==1.69.0
 pandas==2.2.3
+# keep Chroma's MiniLM tokenizer compatible with its truncation API
+tokenizers==0.22.2

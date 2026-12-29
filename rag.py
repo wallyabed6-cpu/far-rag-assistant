@@ -7,6 +7,7 @@ import pickle
 import re
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -17,6 +18,7 @@ from config import USE_ABSTAIN_RULE
 
 ROOT = Path(__file__).resolve().parent
 CHUNKS = ROOT / "data/chunks" / CHUNK_NAME
+PORTABLE_LOCK = Lock()
 
 
 def index_folder(raw):
@@ -62,13 +64,17 @@ def embed(texts):
 def load_chunks(modified):
     # a changed file timestamp invalidates the cached rows
     raw = CHUNKS.read_bytes()
+    return index_folder(raw), parse_chunks(raw)
+
+
+def parse_chunks(raw):
     rows = {}
     for line in raw.splitlines():
         row = json.loads(line)
         rows[row["chunk_id"]] = row
     if not rows:
         raise ValueError("No chunks found. Run scripts/02_chunk.py first.")
-    return index_folder(raw), rows
+    return rows
 
 
 @lru_cache(maxsize=1)
@@ -79,12 +85,12 @@ def load_bm25(folder):
 
 
 @lru_cache(maxsize=1)
-def load_vectors(folder):
+def load_vectors(folder, model=EMBED_MODEL):
     import chromadb
 
     client = chromadb.PersistentClient(path=str(folder / "chroma"))
     collection = client.get_collection("regulations", embedding_function=None)
-    if collection.metadata["model"] != EMBED_MODEL:
+    if collection.metadata["model"] != model:
         raise ValueError("The index and query embedding models differ.")
     return collection
 
@@ -119,13 +125,18 @@ def keyword_search(folder, question, limit, allowed):
     return hits[:limit]
 
 
-def vector_search(folder, question, limit, allowed, count):
-    collection = load_vectors(folder)
+def vector_search(folder, question, limit, allowed, count, portable=False):
+    if portable:
+        from portable import MODEL, embed_cpu
+        collection = load_vectors(folder, MODEL)
+        vector = embed_cpu([question])
+    else:
+        collection = load_vectors(folder)
+        vector = embed(["search_query: " + question])
     if collection.count() != count:
         raise ValueError("Incomplete vector index. Rerun scripts/03_index.py.")
 
-    # use Nomic's query prefix and convert cosine distance to similarity
-    vector = embed(["search_query: " + question])
+    # convert cosine distance to similarity
     result = collection.query(
         query_embeddings=vector, n_results=limit, ids=allowed, include=["distances"]
     )
@@ -144,7 +155,7 @@ def fuse(vector_hits, keyword_hits):
     return sorted(scores.items(), key=lambda hit: hit[1], reverse=True)
 
 
-def retrieve(question, mode="hybrid", k=TOP_K):
+def retrieve(question, mode="hybrid", k=TOP_K, portable=False):
     """Return up to k ranked chunks with their original text and citation."""
     if mode not in ("bm25", "vector", "hybrid"):
         raise ValueError("Choose bm25, vector or hybrid.")
@@ -154,7 +165,11 @@ def retrieve(question, mode="hybrid", k=TOP_K):
     if not tokenize(question):
         return []
 
-    folder, rows = load_chunks(CHUNKS.stat().st_mtime_ns)
+    if portable:
+        from portable import load_index
+        folder, rows = load_index()
+    else:
+        folder, rows = load_chunks(CHUNKS.stat().st_mtime_ns)
     allowed = citation_ids(question, rows)
     count = len(rows) if allowed is None else len(allowed)
     if count == 0:
@@ -166,9 +181,9 @@ def retrieve(question, mode="hybrid", k=TOP_K):
     if mode == "bm25":
         hits = keyword_search(folder, question, limit, allowed)
     elif mode == "vector":
-        hits = vector_search(folder, question, limit, allowed, len(rows))
+        hits = vector_search(folder, question, limit, allowed, len(rows), portable)
     else:
-        vectors = vector_search(folder, question, limit, allowed, len(rows))
+        vectors = vector_search(folder, question, limit, allowed, len(rows), portable)
         keywords = keyword_search(folder, question, limit, allowed)
         hits = fuse(vectors, keywords)
         similarities = dict(vectors)
@@ -198,7 +213,7 @@ word-for-word supporting excerpt from its text. Never write citations yourself.
 Format: {"claims": [{"claim": "Direct answer.", "source": 1, "evidence": "exact supporting words"}]}"""
 
 
-def generate_claims(question, chunks):
+def generate_claims(question, chunks, demo_key=None):
     # give each passage a number so the model can point to it
     passages = []
     for num, row in enumerate(chunks, start=1):
@@ -230,6 +245,11 @@ def generate_claims(question, chunks):
         "options": {"temperature": 0, "num_ctx": CONTEXT_SIZE, "num_predict": 512,
                     "num_thread": min(8, os.cpu_count() or 1)},
     }
+    if demo_key is not None:
+        from demo import hosted_claims
+        claim["additionalProperties"] = False
+        schema["additionalProperties"] = False
+        return hosted_claims(data["messages"], schema, demo_key)
     reply = ollama("chat", data)
     if reply.get("done_reason") == "length":
         return None
@@ -320,11 +340,21 @@ def passes_retrieval_check(question, chunks, mode):
     return False
 
 
-def answer(question, mode="hybrid", k=TOP_K, use_abstain_rule=USE_ABSTAIN_RULE):
+def answer(question, mode="hybrid", k=TOP_K, use_abstain_rule=USE_ABSTAIN_RULE,
+           *, demo_key=None, portable=False):
     """Return a cited answer or flag the reason for human review."""
-    if MODE != "local":
-        raise ValueError("Only local generation is configured.")
-    chunks = retrieve(question, mode, k)
+    if demo_key is not None:
+        if not demo_key.strip():
+            raise ValueError("Missing demo key")
+        portable = True
+    elif MODE != "local":
+        raise ValueError("A demo key is required for hosted generation.")
+    if portable:
+        # limit CPU use and avoid simultaneous model downloads
+        with PORTABLE_LOCK:
+            chunks = retrieve(question, mode, k, portable=True)
+    else:
+        chunks = retrieve(question, mode, k)
     reason = None
     claims = []
     if not chunks:
@@ -332,7 +362,7 @@ def answer(question, mode="hybrid", k=TOP_K, use_abstain_rule=USE_ABSTAIN_RULE):
     elif use_abstain_rule and not passes_retrieval_check(question, chunks, mode):
         reason = "low_confidence"
     else:
-        claims = generate_claims(question, chunks)
+        claims = generate_claims(question, chunks, demo_key)
         if claims is None:
             reason = "invalid_output"
         elif claims == []:
